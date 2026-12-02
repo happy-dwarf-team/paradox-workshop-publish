@@ -54,6 +54,9 @@ pub struct ModPlan {
     pub warnings: Vec<Warning>,
     /// What `init` writes into the repository once the item exists.
     pub write_backs: Vec<WriteBack>,
+    /// `false`: `client` mode sends the texts only and never the content
+    /// (`client_content` in `workshop.toml`, ADR 0004).
+    pub client_content: bool,
 }
 
 /// The Workshop item the plan targets.
@@ -458,6 +461,7 @@ impl ModPlan {
             checksum,
             warnings,
             write_backs,
+            client_content: module.config.client_content,
         })
     }
 
@@ -667,6 +671,12 @@ impl fmt::Display for ModPlan {
                 writeln!(f, "                  {}", id.url())?;
             }
             (None, _) => writeln!(f, "  Workshop item:  none yet")?,
+        }
+        if !self.client_content {
+            writeln!(
+                f,
+                "  Client mode:    texts, tags and preview only (client_content = false)"
+            )?;
         }
         let metadata = &self.metadata;
         writeln!(f, "  Title:          {}", metadata.title)?;

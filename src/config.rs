@@ -45,6 +45,9 @@ pub struct ModConfig {
     pub changelog: Option<PathBuf>,
     pub checksum: ChecksumSetting,
     pub item_id: Option<ItemId>,
+    /// `false`: `client` mode never sets the item's content; `publish`
+    /// sends the texts only and `init` refuses a plugin folder (ADR 0004).
+    pub client_content: bool,
 }
 
 impl ModConfig {
@@ -147,6 +150,7 @@ struct RawDefaults {
     description: Option<PathBuf>,
     changelog: Option<PathBuf>,
     checksum: Option<ChecksumSetting>,
+    client_content: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -162,6 +166,7 @@ struct RawMod {
     changelog: Option<PathBuf>,
     checksum: Option<ChecksumSetting>,
     item_id: Option<ItemId>,
+    client_content: Option<bool>,
 }
 
 impl Config {
@@ -285,6 +290,10 @@ fn apply_defaults(defaults: &RawDefaults, raw: RawMod) -> Result<ModConfig, Conf
         changelog: raw.changelog.or_else(|| defaults.changelog.clone()),
         checksum: raw.checksum.or(defaults.checksum).unwrap_or_default(),
         item_id: raw.item_id,
+        client_content: raw
+            .client_content
+            .or(defaults.client_content)
+            .unwrap_or(true),
     })
 }
 
@@ -327,6 +336,7 @@ mod tests {
                 changelog: None,
                 checksum: ChecksumSetting::Warn,
                 item_id: None,
+                client_content: true,
             }]
         );
     }
@@ -347,6 +357,7 @@ mod tests {
             changelog = "CHANGELOG.md"
             checksum = "keep"
             item_id = 3123456789
+            client_content = false
             "#,
         )
         .unwrap();
@@ -370,6 +381,7 @@ mod tests {
         assert_eq!(module.changelog, Some(PathBuf::from("CHANGELOG.md")));
         assert_eq!(module.checksum, ChecksumSetting::Keep);
         assert_eq!(module.item_id.map(ItemId::get), Some(3123456789));
+        assert!(!module.client_content);
     }
 
     #[test]
@@ -383,10 +395,12 @@ mod tests {
             checksum = "ignore"
             exclude = ["docs/**"]
             changelog = "CHANGELOG.md"
+            client_content = false
             [[mod]]
             id = "a"
             [[mod]]
             id = "b"
+            client_content = true
             game = "hoi4"
             visibility = "public"
             exclude = ["*.psd"]
@@ -401,6 +415,8 @@ mod tests {
         assert_eq!(a.checksum, ChecksumSetting::Ignore);
         assert_eq!(a.exclude, ["docs/**"]);
         assert_eq!(a.changelog, Some(PathBuf::from("CHANGELOG.md")));
+        assert!(!a.client_content);
+        assert!(b.client_content);
         assert_eq!(b.game, Game::Hoi4);
         assert_eq!(b.visibility, Some(Visibility::Public));
         assert_eq!(b.exclude, ["docs/**", "*.psd"]);

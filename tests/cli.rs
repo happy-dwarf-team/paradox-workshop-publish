@@ -336,3 +336,63 @@ fn steamcmd_publish_warns_that_it_leaves_the_localized_texts_out() {
         "{stderr}"
     );
 }
+
+/// The `eu4-unpublished` fixture in a scratch folder, with
+/// `client_content = false` and a plugin folder in the mod.
+fn texts_only_with_plugin() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let fixture = format!(
+        "{}/tests/fixtures/eu4-unpublished",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    std::fs::copy(
+        format!("{fixture}/descriptor.mod"),
+        dir.path().join("descriptor.mod"),
+    )
+    .unwrap();
+    let config = std::fs::read_to_string(format!("{fixture}/workshop.toml")).unwrap();
+    std::fs::write(
+        dir.path().join("workshop.toml"),
+        format!("{config}client_content = false\n"),
+    )
+    .unwrap();
+    std::fs::create_dir_all(dir.path().join("anvil/my-plugin")).unwrap();
+    std::fs::write(dir.path().join("anvil/my-plugin/plugin.toml"), "").unwrap();
+    dir
+}
+
+#[test]
+fn texts_only_init_refuses_a_plugin_folder_before_connecting() {
+    let dir = texts_only_with_plugin();
+    let config = dir.path().join("workshop.toml");
+    let output = pdx_ws(&["init", "--config", config.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("the published copy has `anvil/`"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("Creating the Workshop item"), "{stderr}");
+    let descriptor = std::fs::read_to_string(dir.path().join("descriptor.mod")).unwrap();
+    assert!(!descriptor.contains("remote_file_id"), "{descriptor}");
+}
+
+#[test]
+fn plan_says_when_client_mode_sends_texts_only() {
+    let dir = texts_only_with_plugin();
+    let config = dir.path().join("workshop.toml");
+    let config = config.to_str().unwrap();
+    let text = pdx_ws(&["plan", "--config", config]);
+    assert_eq!(text.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&text.stdout);
+    assert!(
+        stdout.contains("Client mode:    texts, tags and preview only (client_content = false)"),
+        "{stdout}"
+    );
+    let json = pdx_ws(&["plan", "--config", config, "--json"]);
+    let plan: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(plan["mods"][0]["client_content"], false);
+
+    let default = pdx_ws(&["plan", "--config", &fixture_config("eu4")]);
+    assert!(!String::from_utf8_lossy(&default.stdout).contains("Client mode:"));
+}

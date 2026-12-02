@@ -187,8 +187,11 @@ impl Workshop for SteamClient {
             .ugc()
             .start_item_update(AppId(app_id), PublishedFileId(item.get()))
             .title(&update.title)
-            .content_path(&update.content)
             .tags(update.tags.clone(), false);
+        // Without it Steam keeps the item's content (`client_content = false`).
+        if let Some(content) = &update.content {
+            handle = handle.content_path(content);
+        }
         if let Some(description) = &update.description {
             handle = handle.description(description);
         }
