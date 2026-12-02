@@ -74,8 +74,9 @@ pub struct Submitted {
 pub struct ItemUpdate {
     pub title: String,
     pub description: Option<String>,
-    /// The published copy, as an absolute path.
-    pub content: PathBuf,
+    /// The published copy, as an absolute path; `None` leaves the item's
+    /// content as it is (`client_content = false`).
+    pub content: Option<PathBuf>,
     /// An absolute path.
     pub preview: Option<PathBuf>,
     pub visibility: Option<Visibility>,
@@ -163,6 +164,11 @@ pub enum Error {
     NoItemId,
     #[error("the mod already has Workshop item {0}; update it with `pdx-ws publish --mode client`")]
     AlreadyExists(ItemId),
+    #[error(
+        "the published copy has `{0}`, and `client_content = false` lets `init` upload only \
+         placeholder content; leave the plugin folder out of the mod folder and let CI upload it"
+    )]
+    PluginFolder(String),
     #[error("Steam could not {action}: {reason}")]
     Steam {
         action: &'static str,
@@ -199,7 +205,8 @@ impl Error {
             Error::MissingSteamApi(_)
             | Error::SeveralGames(_)
             | Error::NoItemId
-            | Error::AlreadyExists(_) => exit::VALIDATION,
+            | Error::AlreadyExists(_)
+            | Error::PluginFolder(_) => exit::VALIDATION,
             Error::Plan(error) => error.exit_code(),
             Error::AfterCreate { source, .. } => source.exit_code(),
             _ => exit::PUBLISH_FAILED,
@@ -226,9 +233,36 @@ pub fn single_game(plan: &Plan) -> Result<Option<Game>, Error> {
     }
 }
 
+/// The folder at the top of a published copy that holds Anvil plugins.
+pub const PLUGIN_FOLDER: &str = "anvil";
+
+/// With `client_content = false`, `init` may upload placeholder content
+/// only: a published copy with a top-level [`PLUGIN_FOLDER`] (in any letter
+/// case, as Windows reads it) is refused before anything reaches Steam.
+pub fn check_init_content(plan: &ModPlan) -> Result<(), Error> {
+    if plan.client_content {
+        return Ok(());
+    }
+    let plugin_folder = plan.files.iter().find_map(|file| {
+        let (top, _) = file.path.split_once('/')?;
+        top.eq_ignore_ascii_case(PLUGIN_FOLDER)
+            .then(|| format!("{top}/"))
+    });
+    match plugin_folder {
+        Some(folder) => Err(Error::PluginFolder(folder)),
+        None => Ok(()),
+    }
+}
+
 /// What the plan sets on the item. `creating` makes an unset visibility
-/// `private`, so a new item never goes public by accident.
-pub fn item_update(plan: &ModPlan, content: &Path, creating: bool) -> Result<ItemUpdate, Error> {
+/// `private`, so a new item never goes public by accident. Without
+/// `content` the update carries the texts only, and no change note, which
+/// describes content.
+pub fn item_update(
+    plan: &ModPlan,
+    content: Option<&Path>,
+    creating: bool,
+) -> Result<ItemUpdate, Error> {
     let absolute = |path: &Path| {
         std::path::absolute(path).map_err(|source| Error::Io {
             action: format!("cannot resolve {}", path.display()),
@@ -239,7 +273,7 @@ pub fn item_update(plan: &ModPlan, content: &Path, creating: bool) -> Result<Ite
     Ok(ItemUpdate {
         title: metadata.title.clone(),
         description: metadata.description.clone(),
-        content: absolute(content)?,
+        content: content.map(absolute).transpose()?,
         preview: match &metadata.preview {
             Some(preview) => Some(absolute(&plan.dir.join(&preview.path))?),
             None => None,
@@ -248,7 +282,7 @@ pub fn item_update(plan: &ModPlan, content: &Path, creating: bool) -> Result<Ite
             .visibility
             .or(creating.then_some(Visibility::Private)),
         tags: metadata.tags.clone(),
-        change_note: metadata.change_note.clone(),
+        change_note: content.and(metadata.change_note.clone()),
     })
 }
 
@@ -294,14 +328,26 @@ fn submit_localized(
 }
 
 /// Updates the mod's existing item, tags and localized texts included.
+/// With `client_content = false` it sends the texts, tags and preview only,
+/// and the item keeps its content.
 pub fn publish(
     workshop: &mut dyn Workshop,
     plan: &ModPlan,
     events: &mut dyn FnMut(Event),
 ) -> Result<Published, Error> {
     let item_id = plan.item.id.ok_or(Error::NoItemId)?;
-    let copy = PublishedCopy::create(plan)?;
-    let update = item_update(plan, copy.path(), false)?;
+    let copy = match plan.client_content {
+        true => Some(PublishedCopy::create(plan)?),
+        false => {
+            events(Event::Notice(
+                "client_content = false: sending the texts, tags and preview only; the item \
+                 keeps its content"
+                    .to_owned(),
+            ));
+            None
+        }
+    };
+    let update = item_update(plan, copy.as_ref().map(PublishedCopy::path), false)?;
     let submitted = workshop.submit_update(plan.app_id, item_id, &update, events)?;
     // Before the localized updates: their failure must not lose it.
     if submitted.needs_agreement {
@@ -329,6 +375,7 @@ pub fn init(
     if let Some(item_id) = plan.item.id {
         return Err(Error::AlreadyExists(item_id));
     }
+    check_init_content(plan)?;
     let created = workshop.create_item(plan.app_id)?;
     let item_id = created.item_id;
     events(Event::Notice(format!(
@@ -351,7 +398,7 @@ pub fn init(
         let mut replanned = Plan::build_with(&config, &selection, change_note)?;
         let plan = replanned.mods.remove(0);
         let copy = PublishedCopy::create(&plan)?;
-        let update = item_update(&plan, copy.path(), true)?;
+        let update = item_update(&plan, Some(copy.path()), true)?;
         let submitted = workshop.submit_update(plan.app_id, item_id, &update, events)?;
         if submitted.needs_agreement && !created.needs_agreement {
             events(Event::Notice(agreement_notice()));

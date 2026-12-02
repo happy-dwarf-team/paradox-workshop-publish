@@ -1,0 +1,15 @@
+# `client_content = false` keeps `client` mode to the texts
+
+Some projects let only CI change their Workshop content: Happy Dwarf Team uploads each Anvil plugin from its attested release, and Anvil's list of reviewed plugins trusts a plugin folder only by the hash of a release's folder ([anvil#648](https://github.com/happy-dwarf-team/anvil/issues/648), decision 3). They still need `client` mode for what steamcmd cannot set: tags and localized texts (ADR 0002, ADR 0003). Until now every `client` mode update also set the content from the local folder, so a publish to change a Chinese title uploaded whatever the working copy held, a stale git-ignored plugin build included. We add a `workshop.toml` key, `client_content`, a boolean in `[[mod]]` or `[defaults]` that defaults to `true`. With `client_content = false`, `pdx-ws publish --mode client` sends one update with the title, description, tags, preview and visibility (when set) and without `SetItemContent`, then the localized updates as before; and `pdx-ws init` refuses a published copy that has a top-level `anvil/` folder (in any letter case) before it calls `CreateItem`. `steamcmd` mode and everyone who leaves the key out see no change.
+
+## Considered options
+
+- **A `content` key, or a command-line flag such as `--texts-only`.** A `content` key reads as if `steamcmd` mode obeyed it too, which would stop CI from publishing. A flag protects nothing: the risk is the one publish where someone forgets it. A key in the repository's `workshop.toml` holds for everyone who publishes from that repository, and its name says which mode it limits.
+- **Refuse `client` mode entirely in such projects.** Tags and localized texts would then have no way to Steam at all.
+
+## Consequences
+
+- **No change note in a texts-only update.** A change note describes a version of the content, which this update does not carry, so `pdx-ws` sends none, also when the changelog or `--change-note` gives one.
+- **`init` still sets content.** An item gets its first content when it is created, so a project with `client_content = false` creates the item from a folder with placeholder content (the descriptor and the thumbnail) and lets CI upload the first release. The refusal looks at the published copy, after the excludes: a plugin folder that `exclude` leaves out is not uploaded and not refused. Only `anvil/` is refused, because Anvil plugins are the case this key was made for; other projects can rely on their excludes.
+- **The checksum cross-check is skipped** for such mods in `client` mode, since their content is not uploaded.
+- **What Steam accepts.** The Steamworks SDK header describes `StartItemUpdate` as starting an update in which the changed properties are set before it is committed, so no setter is required, and Valve's guide marks none as required. The localized updates of ADR 0003 are updates without content, and they succeed on real Steam. A main update without content has not been sent to a real item; the fake `ISteamUGC` in the tests checks that `pdx-ws` leaves the content out.

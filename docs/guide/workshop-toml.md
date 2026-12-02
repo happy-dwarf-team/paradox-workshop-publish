@@ -19,6 +19,7 @@ description = "workshop/description.md"   # .md (converted) or .bbcode (sent as 
 titles = { schinese = "我的模组" }   # titles in other Steam languages; client mode only
 changelog = "CHANGELOG.md"
 checksum = "warn"                # "warn" | "keep" | "ignore"; EU4 only in v1
+client_content = true            # false: client mode sends the texts and never the content
 # item_id = 123                  # Victoria 3 and EU5 only
 ```
 
@@ -38,6 +39,7 @@ Keys are strict: an unknown key or a missing `schema` is an error, so a typo can
 | `titles` | unset | Titles in other languages, keyed by Steam API language code: `titles = { schinese = "…", japanese = "…" }`. Set in `client` mode only. An unknown code, `english` or an empty title is an error. See [Other languages](description-and-change-notes.md#other-languages). |
 | `changelog` | unset | A Markdown changelog. The section for the descriptor's `version` becomes the change note. |
 | `checksum` | `"warn"` | What happens when an EU4 mod changes the game's checksum. See [The checksum warning](checksum.md). |
+| `client_content` | `true` | `false` when only CI may change the item's content. Then `pdx-ws publish --mode client` sends the title, description, tags, preview, visibility and other languages, but neither the content nor a change note, and `pdx-ws init` refuses a mod whose published copy has an `anvil/` folder at the top, so the item starts with placeholder content. `steamcmd` mode ignores the key. See [ADR 0004](../adr/0004-client-content.md). |
 | `item_id` | unset | The Workshop item ID, for games whose descriptor is `.metadata/metadata.json` (Victoria 3, EU5). For `descriptor.mod` games it is an error: the ID belongs in `remote_file_id`. |
 
 A value in `[[mod]]` overrides the same key in `[defaults]`, except `exclude`, where both lists apply.

@@ -348,6 +348,9 @@ fn init(args: &InitArgs) -> Result<(), Failure> {
         return Ok(());
     }
     for module in &plan.mods {
+        // Before Steam is involved, so a refused mod creates no item.
+        client::check_init_content(module)
+            .map_err(|error| Failure::client(Some(module.label()), &error))?;
         for warning in &module.warnings {
             eprintln!("warning: {}: {}", module.label(), warning.message);
         }
@@ -370,7 +373,8 @@ fn init(args: &InitArgs) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Connects to Steam as the selected mods' game and reports checksum drift.
+/// Connects to Steam as the selected mods' game and reports checksum drift
+/// of the mods whose content `client` mode uploads in full.
 fn connect(plan: &Plan) -> Result<SteamClient, Failure> {
     let game = client::single_game(plan)
         .map_err(|error| Failure::client(None, &error))?
@@ -381,7 +385,7 @@ fn connect(plan: &Plan) -> Result<SteamClient, Failure> {
             code: exit::VALIDATION,
         })?;
     let steam = SteamClient::connect(game).map_err(|error| Failure::client(None, &error))?;
-    for module in &plan.mods {
+    for module in plan.mods.iter().filter(|module| module.client_content) {
         for warning in drift::cross_check(&steam, module) {
             eprintln!("warning: {}: {warning}", module.label());
         }

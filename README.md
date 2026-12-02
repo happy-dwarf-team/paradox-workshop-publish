@@ -38,6 +38,7 @@ You create the Workshop item once on your computer with `pdx-ws init` in `client
 | `steamcmd` mode | On real Steam: four EU4 mods of Happy Dwarf Team publish from GitHub Actions, and an end-to-end workflow updates a test item on Ubuntu and Windows before each release and compares the downloaded files. |
 | Steam session | One session still logged in after 15 days, on a fresh runner with no Steam Guard prompt. Longer periods are unmeasured. |
 | `client` mode, `pdx-ws init` | On real Steam, by hand, on Windows only: creating items, and updating EU4 mods with Simplified and Traditional Chinese titles and descriptions. A fake `ISteamUGC` covers it on every pull request. Linux and macOS have not been tried. |
+| `client_content = false` | Against the fake `ISteamUGC` only. Its update without content is the same kind of call as the localized updates above, which ran on real Steam; the update of title, tags and preview without content has not been sent to a real item. |
 | `--allow-create` | Against a fake steamcmd only, replaying steamcmd's real output. |
 | Several mods in one repository | With fixture mods only; each of our repositories publishes one mod. |
 | `hoi4`, `stellaris`, `imperator`, `ck3` | The configuration and descriptor are read. Nothing has been published. |

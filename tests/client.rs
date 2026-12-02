@@ -70,7 +70,10 @@ impl Workshop for FakeWorkshop {
             app_id,
             item,
             update: update.clone(),
-            descriptor: fs::read_to_string(update.content.join("descriptor.mod")).ok(),
+            descriptor: update
+                .content
+                .as_ref()
+                .and_then(|content| fs::read_to_string(content.join("descriptor.mod")).ok()),
         });
         Ok(Submitted {
             needs_agreement: self.needs_agreement,
@@ -180,7 +183,7 @@ fn init_creates_writes_back_and_uploads_a_descriptor_mod() {
     assert_eq!(update.visibility, Some(Visibility::Private));
     assert_eq!(update.preview, None);
     assert_eq!(update.change_note.as_deref(), Some("Version 0.1.0"));
-    assert!(update.content.is_absolute());
+    assert!(update.content.as_deref().unwrap().is_absolute());
     // The published copy's descriptor carries the new ID too.
     let copied = submission.descriptor.as_deref().unwrap();
     assert!(copied.contains("remote_file_id=\"3900000001\""), "{copied}");
@@ -299,6 +302,160 @@ fn publish_updates_the_existing_item_with_tags() {
     // The copy, not the repository, is uploaded.
     let copied = submissions[0].descriptor.as_deref().unwrap();
     assert!(!copied.lines().any(|line| line.starts_with("path=")));
+}
+
+/// A scratch copy of a fixture with `client_content = false` at the end of
+/// its `[[mod]]`.
+fn texts_only(name: &str) -> tempfile::TempDir {
+    let repo = scratch(name);
+    let config = repo.path().join("workshop.toml");
+    let mut text = fs::read_to_string(&config).unwrap();
+    text.push_str("client_content = false\n");
+    fs::write(&config, text).unwrap();
+    repo
+}
+
+#[test]
+fn texts_only_publish_leaves_the_content_and_the_change_note_out() {
+    let repo = texts_only("eu4");
+    let (_, plan) = load(repo.path());
+    assert!(!plan.client_content);
+    let mut workshop = FakeWorkshop::default();
+    let mut events = Vec::new();
+    client::publish(&mut workshop, &plan, &mut |event| {
+        events.push(event.to_string())
+    })
+    .unwrap();
+
+    let submissions = workshop.submissions.borrow();
+    let [submission] = &submissions[..] else {
+        panic!("one update expected");
+    };
+    let update = &submission.update;
+    assert_eq!(submission.item, id(2948217283));
+    assert_eq!(update.content, None);
+    // A change note describes content, which this update does not carry.
+    assert_eq!(update.change_note, None);
+    assert!(plan.metadata.change_note.is_some());
+    // Everything else is sent as in a full publish.
+    assert_eq!(update.title, "Fixture Mod");
+    assert_eq!(update.tags, ["Gameplay", "Missions and Decisions"]);
+    assert_eq!(update.description, plan.metadata.description);
+    assert_eq!(update.visibility, Some(Visibility::Public));
+    assert!(
+        update
+            .preview
+            .as_deref()
+            .unwrap()
+            .ends_with("thumbnail.png")
+    );
+    assert!(
+        events
+            .iter()
+            .any(|event| event.contains("the item keeps its content")),
+        "{events:?}"
+    );
+}
+
+#[test]
+fn texts_only_publish_still_sends_each_language() {
+    let repo = texts_only("localized");
+    let (_, plan) = load(repo.path());
+    let mut workshop = FakeWorkshop::default();
+    client::publish(&mut workshop, &plan, &mut |_| {}).unwrap();
+    assert_eq!(workshop.submissions.borrow()[0].update.content, None);
+    let languages: Vec<String> = workshop
+        .localized
+        .borrow()
+        .iter()
+        .map(|(after, _, update)| {
+            assert_eq!(*after, 1);
+            update.language.clone()
+        })
+        .collect();
+    assert_eq!(languages, ["japanese", "koreana", "schinese"]);
+}
+
+#[test]
+fn texts_only_init_refuses_a_plugin_folder_before_creating_the_item() {
+    for folder in ["anvil", "Anvil"] {
+        let repo = texts_only("eu4-unpublished");
+        let plugin = repo.path().join(folder).join("my-plugin");
+        fs::create_dir_all(&plugin).unwrap();
+        fs::write(plugin.join("plugin.toml"), "id = \"my-plugin\"\n").unwrap();
+        let (config, plan) = load(repo.path());
+        assert_eq!(
+            client::check_init_content(&plan).unwrap_err().to_string(),
+            format!(
+                "the published copy has `{folder}/`, and `client_content = false` lets `init` \
+                 upload only placeholder content; leave the plugin folder out of the mod folder \
+                 and let CI upload it"
+            )
+        );
+        let mut workshop = FakeWorkshop {
+            next_id: 3_900_000_001,
+            ..FakeWorkshop::default()
+        };
+        let error = client::init(
+            &mut workshop,
+            &config,
+            &plan,
+            &ChangeNoteInput::default(),
+            &mut |_| {},
+        )
+        .unwrap_err();
+        assert!(matches!(error, Error::PluginFolder(_)), "{error}");
+        assert_eq!(error.exit_code(), 2);
+        assert!(workshop.created.borrow().is_empty());
+        let descriptor = fs::read_to_string(repo.path().join("descriptor.mod")).unwrap();
+        assert!(!descriptor.contains("remote_file_id"), "{descriptor}");
+    }
+}
+
+#[test]
+fn texts_only_init_uploads_placeholder_content() {
+    // A file named like the folder, a deeper `anvil/` and an excluded one
+    // are not a plugin folder at the top of the copy.
+    let repo = texts_only("eu4-unpublished");
+    fs::write(repo.path().join("anvil.txt"), "notes").unwrap();
+    fs::create_dir_all(repo.path().join("gfx/anvil")).unwrap();
+    fs::write(repo.path().join("gfx/anvil/icon.dds"), "x").unwrap();
+    let (config, plan) = load(repo.path());
+    client::check_init_content(&plan).unwrap();
+    let mut workshop = FakeWorkshop {
+        next_id: 3_900_000_001,
+        ..FakeWorkshop::default()
+    };
+    client::init(
+        &mut workshop,
+        &config,
+        &plan,
+        &ChangeNoteInput::default(),
+        &mut |_| {},
+    )
+    .unwrap();
+    let submissions = workshop.submissions.borrow();
+    // init sets the content even with client_content = false: an item
+    // needs some, and this one is a placeholder.
+    assert!(submissions[0].update.content.is_some());
+    assert_eq!(submissions[0].update.visibility, Some(Visibility::Private));
+}
+
+#[test]
+fn the_plugin_folder_is_allowed_by_default_and_when_excluded() {
+    let repo = scratch("eu4-unpublished");
+    fs::create_dir_all(repo.path().join("anvil/my-plugin")).unwrap();
+    fs::write(repo.path().join("anvil/my-plugin/plugin.toml"), "").unwrap();
+    let (_, plan) = load(repo.path());
+    assert!(plan.client_content);
+    client::check_init_content(&plan).unwrap();
+
+    let config = repo.path().join("workshop.toml");
+    let mut text = fs::read_to_string(&config).unwrap();
+    text.push_str("exclude = [\"anvil/**\"]\nclient_content = false\n");
+    fs::write(&config, text).unwrap();
+    let (_, plan) = load(repo.path());
+    client::check_init_content(&plan).unwrap();
 }
 
 #[test]
