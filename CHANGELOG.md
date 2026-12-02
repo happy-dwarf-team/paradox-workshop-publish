@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/happy-dwarf-team/paradox-workshop-publish/compare/v1.0.0...v1.1.0) (2026-12-02)
+
+
+### Features
+
+* client_content = false keeps client-mode publishes to texts ([#81](https://github.com/happy-dwarf-team/paradox-workshop-publish/issues/81)) ([e1edf73](https://github.com/happy-dwarf-team/paradox-workshop-publish/commit/e1edf734ca72a56c634981ec058a51d64cc36741))
+
 ## [1.0.0](https://github.com/happy-dwarf-team/paradox-workshop-publish/compare/v0.3.0...v1.0.0) (2026-11-04)
 
 
