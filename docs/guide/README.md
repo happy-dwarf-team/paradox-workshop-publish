@@ -2,7 +2,7 @@
 
 `pdx-ws` publishes a Paradox mod to its Steam Workshop item. The GitHub Action runs it in CI.
 
-1. [First-time setup](setup.md): install `pdx-ws`, create the Workshop item, save a Steam session, create the `steam-workshop` environment.
+1. [First-time setup](setup.md): install `pdx-ws`, create the Workshop item, create the `steam-workshop` environment, save a Steam session.
 2. [`workshop.toml` reference](workshop-toml.md): every key, and what each game needs.
 3. [The GitHub Action](github-action.md): inputs, outputs, dry runs, the job summary.
 4. [Description and change notes](description-and-change-notes.md): Markdown to BBCode, other languages, changelogs and the release body.

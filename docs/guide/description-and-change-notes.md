@@ -45,7 +45,10 @@ Some constructs are handled specially:
   In Markdown, keep the usual blank lines between blocks; the converter decides the spacing on Steam.
 - **Text with `[`** goes in `[noparse]`, so Steam does not read it as a tag.
 - **HTML comments** (`<!-- … -->`) are dropped.
-- **Straight double quotes** (`"`) become typographic ones in `steamcmd` mode: `"Start-up only"` reaches Steam as `“Start-up only”`, also in code blocks, `.bbcode` files and the title. steamcmd reads the description and change note from a file that has no way to write a `"` inside a value. `client` mode sends them unchanged. In link and image URLs `"` becomes `%22` in both modes.
+- **Straight double quotes** (`"`) change on the way:
+  - In `steamcmd` mode they become typographic ones: `"Start-up only"` reaches Steam as `“Start-up only”`. This also applies in code blocks, `.bbcode` files and the title. steamcmd reads the description and change note from a file that has no way to write a `"` inside a value.
+  - In `client` mode they are sent unchanged.
+  - In link and image URLs, `"` becomes `%22` in both modes.
 
 Anything Steam cannot show is an error that names the file and line, so you find out before the release, not after:
 
@@ -70,9 +73,21 @@ Steam keeps a title and a description per language and shows each player the one
 
 A language with only a title gets the English description, and one with only a description gets the English title, so no language is left with an empty field.
 
-The codes are Steam's API language codes: `schinese` (Simplified Chinese), `tchinese` (Traditional Chinese), `japanese`, `koreana` (Korean), `brazilian` (Portuguese, Brazil), `latam` (Spanish, Latin America), `spanish`, `french`, `german`, `polish`, `russian` and the rest of [Steam's supported languages](https://partner.steamgames.com/doc/store/localization/languages). An unknown code is an error that names the file, with a hint for common mistakes such as `chinese` or `korean`. So is `english`, which the descriptor and `description` already give, and so are two files for one language. `pdx-ws plan` lists each language with its title and the BBCode of its description.
+The codes are Steam's API language codes: `schinese` (Simplified Chinese), `tchinese` (Traditional Chinese), `japanese`, `koreana` (Korean), `brazilian` (Portuguese, Brazil), `latam` (Spanish, Latin America), `spanish`, `french`, `german`, `polish`, `russian` and the rest of [Steam's supported languages](https://partner.steamgames.com/doc/store/localization/languages).
 
-**Only `client` mode sends other languages.** steamcmd has no way to name the language of a title or description, so `steamcmd` mode publishes the English texts, leaves the other languages as they are on Steam, and warns. Send them with `pdx-ws publish --mode client` on your computer, or with `pdx-ws init` when you create the item. A release in CI does not undo them: the English update leaves the other languages alone. Publish in `client` mode again when you change a localized file or title.
+These are errors that name the file:
+
+- an unknown code, with a hint for common mistakes such as `chinese` or `korean`;
+- `english`, which the descriptor and `description` already give;
+- two files for one language.
+
+`pdx-ws plan` lists each language with its title and the BBCode of its description.
+
+**Only `client` mode sends other languages.** steamcmd has no way to name the language of a title or description. So `steamcmd` mode publishes the English texts, leaves the other languages as they are on Steam, and warns.
+
+- Send them with `pdx-ws publish --mode client` on your computer, or with `pdx-ws init` when you create the item.
+- A release in CI does not undo them: the English update leaves the other languages alone.
+- Publish in `client` mode again when you change a localized file or title.
 
 Steam keeps a language's last text when you delete its file or title. To retire a language, change its text before you delete the file, for example to the English one.
 

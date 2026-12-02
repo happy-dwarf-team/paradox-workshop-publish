@@ -4,13 +4,26 @@ You do these steps once per mod, or once per maintainer for the session. Afterwa
 
 ## 1. Install `pdx-ws`
 
-Download the archive for your system from the [releases](https://github.com/happy-dwarf-team/paradox-workshop-publish/releases): `pdx-ws-x86_64-pc-windows-msvc.zip`, `pdx-ws-x86_64-unknown-linux-gnu.tar.xz`, `pdx-ws-aarch64-apple-darwin.tar.xz` (Apple silicon) or `pdx-ws-x86_64-apple-darwin.tar.xz` (Intel Mac). You can check where it was built:
+Download the archive for your system from the [releases](https://github.com/happy-dwarf-team/paradox-workshop-publish/releases):
+
+| System | Archive |
+| --- | --- |
+| Windows | `pdx-ws-x86_64-pc-windows-msvc.zip` |
+| Linux | `pdx-ws-x86_64-unknown-linux-gnu.tar.xz` |
+| macOS, Apple silicon | `pdx-ws-aarch64-apple-darwin.tar.xz` |
+| macOS, Intel | `pdx-ws-x86_64-apple-darwin.tar.xz` |
+
+You can check where it was built:
 
 ```sh
 gh attestation verify pdx-ws-x86_64-pc-windows-msvc.zip --repo happy-dwarf-team/paradox-workshop-publish
 ```
 
-Unpack it and keep its files together: the Steamworks `steam_api` library next to `pdx-ws` is what `client` mode and `pdx-ws init` talk to Steam through, and on Linux and macOS `pdx-ws` does not start without it. Put the folder on your `PATH`. `THIRD_PARTY_NOTICES` in the archive says whose that library is.
+Unpack it, keep its files together and put the folder on your `PATH`:
+
+- `client` mode and `pdx-ws init` talk to Steam through the Steamworks `steam_api` library next to `pdx-ws`.
+- On Linux and macOS, `pdx-ws` does not start without it.
+- `THIRD_PARTY_NOTICES` in the archive says whose that library is.
 
 To build from source instead, use Rust (`rustup` picks the pinned toolchain) and copy `steam_api` from `target/release/build/steamworks-sys-*/out/` next to the binary:
 
@@ -55,9 +68,27 @@ pdx-ws init
 
 Why `client` mode for creation? It is the only mode that can set tags, and a first upload should have them. `steamcmd` mode can create an item with `pdx-ws publish --allow-create`, but without tags; it prints the new ID for you to commit.
 
-## 4. Save a Steam session
+## 4. Create the `steam-workshop` environment
 
-`steamcmd` mode logs in with a *Steam session*: steamcmd's cached login, created once with your password and Steam Guard code, then reused without them. Read [Security](security.md) before you create one.
+A GitHub *environment* keeps the secrets away from jobs that do not name it, and can require a person to approve each publish. The secrets of the next step go into it, so create it first.
+
+In the repository, open **Settings → Environments → New environment** and name it `steam-workshop`. Then:
+
+- **Required reviewers** (recommended): add yourself or a co-maintainer. Every publish job then waits for an approval.
+- **Deployment branches and tags**: choose *Selected branches and tags* and allow only your release tags, e.g. `v*`, or `*-v*` for [several mods](several-mods.md). A branch pushed by someone else then cannot reach the secrets.
+- **Environment secrets**: `STEAM_SESSION` and `STEAM_USERNAME`, which the commands in step 5 set.
+
+With the GitHub CLI, you can also create the environment without the web interface:
+
+```sh
+gh api --method PUT repos/OWNER/REPO/environments/steam-workshop
+```
+
+Then add reviewers and tag rules in the web interface.
+
+## 5. Save a Steam session
+
+`steamcmd` mode logs in with a *Steam session*: steamcmd's cached login, created once with your password and Steam Guard code, then reused without them. Read [Security](security.md) before you create one. Run this on Windows or Linux; `steamcmd` mode does not support macOS.
 
 ```sh
 pdx-ws session export --user my_steam_name | gh secret set STEAM_SESSION --env steam-workshop
@@ -74,40 +105,21 @@ gh secret set STEAM_USERNAME --env steam-workshop --body my_steam_name
 
 When stdout is a terminal, `pdx-ws` refuses to print the session there unless you pass `--show`. Pipe it into the secret instead.
 
-Run it on Windows or Linux; steamcmd mode does not support macOS.
-
-The `gh secret set … --env steam-workshop` commands need the environment to exist; create it first (next step). To share one session between several repositories, see [Several repositories in one organization](#several-repositories-in-one-organization).
-
-When a session stops working, `publish` exits with code 3 and names `pdx-ws session export`. Run it again to replace the secret. How long a session lasts is still being measured ([#22](https://github.com/happy-dwarf-team/paradox-workshop-publish/issues/22)).
-
-## 5. Create the `steam-workshop` environment
-
-A GitHub *environment* keeps the secrets away from jobs that do not name it, and can require a person to approve each publish.
-
-In the repository, open **Settings → Environments → New environment** and name it `steam-workshop`. Then:
-
-- **Required reviewers** (recommended): add yourself or a co-maintainer. Every publish job then waits for an approval.
-- **Deployment branches and tags**: choose *Selected branches and tags* and allow only your release tags, e.g. `v*`, or `*-v*` for [several mods](several-mods.md). A branch pushed by someone else then cannot reach the secrets.
-- **Environment secrets**: `STEAM_SESSION` and `STEAM_USERNAME`, which the commands in step 4 set.
-
-With the GitHub CLI, you can also create the environment without the web interface:
-
-```sh
-gh api --method PUT repos/OWNER/REPO/environments/steam-workshop
-```
-
-Then add reviewers and tag rules in the web interface.
+**When the session stops working**, `publish` exits with code 3 and names `pdx-ws session export`. Run it again to replace the secret. One session still worked after 15 days, the longest we have measured ([#22](https://github.com/happy-dwarf-team/paradox-workshop-publish/issues/22)).
 
 ### Several repositories in one organization
 
-One Steam session can publish every Workshop item of its account, so an organization that publishes from several repositories can keep it once, as **organization secrets** shared with selected repositories, and renew it in one place when it expires:
+One Steam session can publish every Workshop item of its account. An organization that publishes from several repositories can keep it once, as **organization secrets** shared with selected repositories, and renew it in one place when it expires:
 
 ```sh
 pdx-ws session export --user my_steam_name | gh secret set STEAM_SESSION --org ORG --visibility selected --repos repo-a,repo-b
 gh secret set STEAM_USERNAME --org ORG --visibility selected --repos repo-a,repo-b --body my_steam_name
 ```
 
-Keep the `steam-workshop` environment in each repository, without its own secrets: its reviewers and tag rules still gate every publish job. An environment secret of the same name would take precedence over the organization's, so delete those. The trade-off: an organization secret reaches every workflow of the selected repositories, not only the jobs of the environment, so anyone who can push a workflow there can read the session. Choose it only when the people with write access are the people you would trust with the session; pull requests from forks and Dependabot get no secrets either way.
+- **Keep the `steam-workshop` environment** in each repository, without its own secrets. Its reviewers and tag rules still gate every publish job.
+- **Delete environment secrets of the same name.** They would take precedence over the organization's.
+- **Mind the trade-off.** An organization secret reaches every workflow of the selected repositories, not only the jobs of the environment, so anyone who can push a workflow there can read the session. Choose it only when the people with write access are the people you would trust with the session.
+- Pull requests from forks and Dependabot get no secrets either way.
 
 ## 6. Add the workflows
 
