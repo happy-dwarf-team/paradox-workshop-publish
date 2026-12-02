@@ -1,13 +1,18 @@
 # The checksum warning
 
-Some Paradox games compute a checksum over parts of the game files. A mod that changes that checksum has two effects:
+`pdx-ws` tells you before a release whether your mod changes the game's checksum, and so whether players can use it on an achievement run.
+
+Some Paradox games compute a checksum over parts of the game files. A mod that changes it has two effects:
 
 - Achievements are off while it is enabled.
 - In multiplayer, everyone needs the same mods.
 
-Many modders want to know before a release whether their mod does this, because it decides whether players can use it on an achievement run.
+`pdx-ws` checks the published copy against *checksum rules*: which folders and file types the game counts.
 
-`pdx-ws` checks the published copy against *checksum rules*: which folders and file types the game counts. For **Europa Universalis IV** the rules are verified on 1.37.5. Other games show "the checksum check is not available" until their rules are verified on a real install.
+| Game | Rules |
+| --- | --- |
+| Europa Universalis IV | Verified on 1.37.5. |
+| Every other game | None yet. The plan shows "the checksum check is not available" until the rules are verified on a real install. |
 
 ## What counts as a change
 
@@ -16,7 +21,7 @@ A mod changes the checksum when either of these holds:
 - **A checksummed file:** a file of the published copy is in checksummed scope, e.g. `common/ideas/my_ideas.txt`.
 - **A `replace_path`:** the descriptor has a `replace_path` that covers checksummed scope, even when the mod ships no file there.
 
-Copying a vanilla file unchanged still counts as a change, so it is a known false positive.
+A vanilla file copied unchanged still counts as a change. This is a known false positive.
 
 ## What you see
 
@@ -44,6 +49,6 @@ The rules are built into `pdx-ws`, with:
 - the version they were verified on;
 - their source.
 
-They are picked by the descriptor's `supported_version`. When no table matches, the newest one is used, and the plan says so.
+The descriptor's `supported_version` picks the rules. When no table matches, the newest one is used, and the plan says so.
 
 When `client` mode runs on a computer with the game installed, it also compares the installed `checksum_manifest.txt` with the built-in rules and reports any drift as a warning.
