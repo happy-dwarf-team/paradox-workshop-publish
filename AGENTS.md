@@ -4,8 +4,8 @@
   modder's PC (`client` mode), driven by the mod descriptor. The design is the accepted
   [v1 specification](docs/spec/v1.md), decisions are in [docs/adr/](docs/adr/), terms in
   [GLOSSARY.md](GLOSSARY.md), and the user guide in [docs/guide/](docs/guide/README.md).
-- Run the checks from the README's Development section (`cargo fmt`, `cargo clippy`,
-  `cargo test`) before finishing a change; CI runs them on Linux and Windows.
+- Run the checks from [CONTRIBUTING.md](CONTRIBUTING.md), "Building and testing" (`cargo fmt`,
+  `cargo clippy`, `cargo test`) before finishing a change; CI runs them on Linux and Windows.
 - Pull request runs are dry runs that send nothing to Steam. Only the `e2e` workflow
   publishes, to the test item, and every run waits for a reviewer of its environment; start
   it only when the user asks.
