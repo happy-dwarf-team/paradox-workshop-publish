@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/happy-dwarf-team/paradox-workshop-publish/compare/v1.1.0...v1.1.1) (2026-12-08)
+
+
+### Build
+
+* bump the cargo group across 1 directory with 6 updates ([#79](https://github.com/happy-dwarf-team/paradox-workshop-publish/issues/79)) ([a55f9b0](https://github.com/happy-dwarf-team/paradox-workshop-publish/commit/a55f9b04f999db80c9838782f8b211fd1a8170b0))
+
 ## [1.1.0](https://github.com/happy-dwarf-team/paradox-workshop-publish/compare/v1.0.0...v1.1.0) (2026-12-02)
 
 
