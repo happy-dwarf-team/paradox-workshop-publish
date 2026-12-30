@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/happy-dwarf-team/paradox-workshop-publish/compare/v1.1.1...v1.1.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **release:** unpack the Windows archive without unzip ([#88](https://github.com/happy-dwarf-team/paradox-workshop-publish/issues/88)) ([38a41bc](https://github.com/happy-dwarf-team/paradox-workshop-publish/commit/38a41bcc5c23ef983488e02856b81c07310fe13e))
+
 ## [1.1.1](https://github.com/happy-dwarf-team/paradox-workshop-publish/compare/v1.1.0...v1.1.1) (2026-12-08)
 
 
