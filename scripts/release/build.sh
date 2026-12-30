@@ -64,7 +64,11 @@ archive="target/distrib/pdx-ws-$target.$ext"
 #    archive with nothing but its own folder to load steam_api from.
 check=$(mktemp -d)
 if [ "$ext" = zip ]; then
-  unzip -q "$archive" -d "$check"
+  # Not unzip: the windows-latest image has been without it since 20261207.335
+  # (actions/runner-images#15504). The action unpacks the archive the same way.
+  ARCHIVE=$(cygpath -w "$archive") DESTINATION=$(cygpath -w "$check") \
+    powershell -NoProfile -NonInteractive -Command \
+    '$ErrorActionPreference = "Stop"; Expand-Archive -LiteralPath $env:ARCHIVE -DestinationPath $env:DESTINATION'
 else
   tar -xJf "$archive" -C "$check"
 fi
